@@ -54,7 +54,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-dvh md:flex">
       {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface md:flex">
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface md:flex print:hidden">
         <div className="flex items-center gap-2.5 px-4 py-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icon.svg" alt="" width={32} height={32} className="rounded-lg" />
@@ -102,7 +102,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </aside>
 
       {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 flex items-center gap-2.5 border-b border-line bg-surface/95 px-4 py-3 backdrop-blur md:hidden">
+      <header className="sticky top-0 z-30 flex items-center gap-2.5 border-b border-line bg-surface/95 px-4 py-3 backdrop-blur md:hidden print:hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/icon.svg" alt="" width={28} height={28} className="rounded-lg" />
         <div className="min-w-0 flex-1">
@@ -119,12 +119,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </form>
       </header>
 
-      <main className="min-w-0 flex-1 px-4 pb-24 pt-5 md:px-8 md:pb-10">
+      <main className="min-w-0 flex-1 px-4 pb-24 pt-5 md:px-8 md:pb-10 print:p-0">
         <div className="mx-auto w-full max-w-6xl">{children}</div>
       </main>
 
       {/* Mobile bottom tabs */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-flow-col border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-flow-col border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden print:hidden">
         {mobileNav.map((item) => (
           <NavLink key={item.href} href={item.href} label={item.label} variant="tab">
             <item.icon />

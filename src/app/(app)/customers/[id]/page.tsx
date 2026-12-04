@@ -256,6 +256,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                     <th className="th text-right">Quantity</th>
                     <th className="th text-right">Rate</th>
                     <th className="th text-right">Bill</th>
+                    <th className="th w-10"></th>
                     {canEdit && <th className="th w-10"></th>}
                   </tr>
                 </thead>
@@ -269,6 +270,11 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                         {b.quantity > 0 ? `${money(b.amount / b.quantity, settings.currency)}/${b.unit}` : "—"}
                       </td>
                       <td className="td text-right tabular-nums font-semibold">{money(b.amount, settings.currency)}</td>
+                      <td className="td text-right">
+                        <Link href={`/customers/${customer.id}/bill/${b.month}`} className="btn-ghost btn-sm whitespace-nowrap">
+                          View bill
+                        </Link>
+                      </td>
                       {canEdit && (
                         <td className="td text-right">
                           <RecordActions label="Bill actions"><form action={deleteMonthlyBillAction}>
@@ -288,6 +294,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                   <tr className="border-t-2 border-line">
                     <td className="td font-semibold" colSpan={4}>Total billed</td>
                     <td className="td text-right tabular-nums font-semibold">{money(allTime, settings.currency)}</td>
+                    <td className="td"></td>
                     {canEdit && <td className="td"></td>}
                   </tr>
                 </tfoot>
