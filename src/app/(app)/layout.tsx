@@ -36,6 +36,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         { href: "/finance", label: "Finance", icon: Icon.finance },
         { href: "/equipment", label: "Equipment & construction", icon: Icon.batch },
         { href: "/customers", label: "Customers", icon: Icon.customers },
+        { href: "/bills", label: "Bills", icon: Icon.bill },
       ]
     : [];
 

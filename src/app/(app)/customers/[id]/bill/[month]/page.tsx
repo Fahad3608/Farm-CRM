@@ -7,6 +7,8 @@ import { getSettings } from "@/lib/settings";
 import { Empty } from "@/components/ui";
 import { Icon } from "@/components/icons";
 import PrintButton from "@/components/PrintButton";
+import { ShareBillButton } from "@/components/BillReceipt";
+import type { Receipt } from "@/lib/receipt";
 import { fmtDate, money, num } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -62,6 +64,25 @@ export default async function CustomerBillPage({
 
   const total = lines.reduce((s, r) => s + r.amount, 0);
 
+  // The same bill as a picture, for sending on WhatsApp.
+  const receipt: Receipt = {
+    farmName: settings.farmName,
+    title: "Milk bill",
+    monthLabel: label,
+    days: daysInMonth,
+    customerName: customer.name,
+    customerPhone: customer.phone,
+    customerAddress: customer.address,
+    issued: fmtDate(new Date()),
+    lines: lines.map((l) => ({
+      product: l.product,
+      detail: `${num(l.quantity, 3)} ${l.unit} in the month (${num(l.perDay, 2)}/day)`,
+      rate: `${money(l.rate, settings.currency)}/${l.unit}`,
+      total: money(l.amount, settings.currency),
+    })),
+    total: money(total, settings.currency),
+  };
+
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
@@ -71,7 +92,12 @@ export default async function CustomerBillPage({
         >
           <Icon.back className="h-4 w-4" /> Back to {customer.name}
         </Link>
-        <PrintButton />
+        {lines.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <ShareBillButton receipt={receipt} />
+            <PrintButton />
+          </div>
+        )}
       </div>
 
       {lines.length === 0 ? (

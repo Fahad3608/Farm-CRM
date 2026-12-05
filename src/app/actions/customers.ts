@@ -204,6 +204,7 @@ export async function recordMonthlyBillAction(_prev: State, fd: FormData): Promi
 
     revalidatePath(`/customers/${customerId}`);
     revalidatePath("/customers");
+    revalidatePath("/bills");
     revalidatePath("/finance");
     revalidatePath("/dashboard");
     return { ok: `${label} billed: ${totalQty} ${terms.unit} — ${amount.toLocaleString()}.` };
@@ -231,6 +232,7 @@ export async function deleteMonthlyBillAction(fd: FormData) {
 
   revalidatePath(`/customers/${customerId}`);
   revalidatePath("/customers");
+  revalidatePath("/bills");
   revalidatePath("/finance");
   revalidatePath("/dashboard");
 }

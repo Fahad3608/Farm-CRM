@@ -204,7 +204,13 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
               {saleRates.length === 0 ? (
                 <Empty icon="🥛" title="Set a price first" hint="Add what they buy and the price per unit, then months can be billed." />
               ) : (
-                <MonthlyBillForm customerId={customer.id} rates={saleRates} currency={settings.currency} />
+                <MonthlyBillForm
+                  customerId={customer.id}
+                  rates={saleRates}
+                  currency={settings.currency}
+                  farmName={settings.farmName}
+                  customer={{ name: customer.name, phone: customer.phone, address: customer.address }}
+                />
               )}
             </div>
           </Section>
