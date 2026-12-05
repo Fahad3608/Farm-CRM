@@ -6,7 +6,8 @@ import { getSettings } from "@/lib/settings";
 import { PageHeader, Section, Empty, Badge, StatTile } from "@/components/ui";
 import Disclosure from "@/components/Disclosure";
 import CustomerForm from "@/components/CustomerForm";
-import { fmtDate, money } from "@/lib/format";
+import { fmtDate, money, num } from "@/lib/format";
+import { perDayForMonth, usualDailyMilk } from "@/lib/milk";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ export default async function CustomersPage() {
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
 
-  const [customers, monthByCustomer, allTimeByCustomer] = await Promise.all([
+  const [customers, monthByCustomer, allTimeByCustomer, lastMilkBills] = await Promise.all([
     prisma.customer.findMany({
       orderBy: [{ active: "desc" }, { name: "asc" }],
       include: {
@@ -31,7 +32,24 @@ export default async function CustomersPage() {
     }),
     prisma.sale.groupBy({ by: ["customerId"], where: { date: { gte: monthStart } }, _sum: { amount: true } }),
     prisma.sale.groupBy({ by: ["customerId"], _sum: { amount: true } }),
+    // Each buyer's most recent milk bill, to show what they actually took per day.
+    prisma.sale.findMany({
+      where: { product: { contains: "milk", mode: "insensitive" } },
+      orderBy: { date: "desc" },
+      select: { customerId: true, date: true, quantity: true, unit: true },
+    }),
   ]);
+
+  // Bills are one row per product per month, so add up every milk product
+  // in a buyer's latest billed month.
+  const lastMilk = new Map<string, { date: Date; quantity: number; unit: string }>();
+  for (const s of lastMilkBills) {
+    const prev = lastMilk.get(s.customerId);
+    if (!prev) lastMilk.set(s.customerId, { date: s.date, quantity: Number(s.quantity), unit: s.unit });
+    else if (prev.date.getFullYear() === s.date.getFullYear() && prev.date.getMonth() === s.date.getMonth()) {
+      prev.quantity += Number(s.quantity);
+    }
+  }
 
   const thisMonth = new Map(monthByCustomer.map((r) => [r.customerId, Number(r._sum.amount ?? 0)]));
   const allTime = new Map(allTimeByCustomer.map((r) => [r.customerId, Number(r._sum.amount ?? 0)]));
@@ -47,6 +65,12 @@ export default async function CustomersPage() {
   const allTimeTotal = [...allTime.values()].reduce((s, v) => s + v, 0);
   const activeCount = customers.filter((c) => c.active).length;
 
+  // Milk the active buyers usually take in a day, from their milk prices.
+  const milkByCustomer = new Map(customers.map((c) => [c.id, usualDailyMilk(c.rates)]));
+  const dailyMilk = customers.reduce((s, c) => s + (c.active ? milkByCustomer.get(c.id)?.qty ?? 0 : 0), 0);
+  const milkUnit = [...milkByCustomer.values()].find(Boolean)?.unit ?? "litre";
+  const milkBuyers = customers.filter((c) => c.active && milkByCustomer.get(c.id)).length;
+
   return (
     <>
       <PageHeader
@@ -59,8 +83,14 @@ export default async function CustomersPage() {
         ) : undefined}
       />
 
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
         <StatTile label="Buyers" value={activeCount} hint={customers.length > activeCount ? `${customers.length - activeCount} archived` : "Currently buying"} />
+        <StatTile
+          label="Milk per day"
+          value={`${num(dailyMilk, 2)} ${milkUnit}`}
+          tone="info"
+          hint={`Usual daily total · ${milkBuyers} buyer${milkBuyers === 1 ? "" : "s"}`}
+        />
         <StatTile
           label="Expected per day"
           value={money(perDay, settings.currency)}
@@ -91,6 +121,8 @@ export default async function CustomersPage() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {customers.map((c) => {
             const daily = c.rates.reduce((s, r) => s + (r.dailyQty ? Number(r.dailyQty) * Number(r.unitPrice) : 0), 0);
+            const milk = milkByCustomer.get(c.id);
+            const billed = lastMilk.get(c.id);
             return (
               <Link key={c.id} href={`/customers/${c.id}`} className="card p-4 transition-colors hover:bg-surface2/50">
                 <div className="flex items-start justify-between gap-2">
@@ -102,6 +134,25 @@ export default async function CustomersPage() {
                   </div>
                   {!c.active && <Badge>Archived</Badge>}
                 </div>
+
+                {(milk || billed) && (
+                  <div className="mt-3 flex items-baseline justify-between gap-2 rounded-lg bg-surface2/60 px-3 py-2">
+                    <div>
+                      <div className="text-[12px] text-muted">Milk per day</div>
+                      <div className="text-[18px] font-semibold tabular-nums">
+                        {milk ? `${num(milk.qty, 2)} ${milk.unit}` : "—"}
+                      </div>
+                    </div>
+                    {billed && (
+                      <div className="text-right text-[12.5px] text-muted">
+                        <div>{billed.date.toLocaleDateString(undefined, { month: "short", year: "numeric" })} average</div>
+                        <div className="font-medium tabular-nums text-ink">
+                          {num(perDayForMonth(billed.quantity, billed.date), 2)} {billed.unit}/day
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {c.rates.length > 0 && (
                   <ul className="mt-3 flex flex-wrap gap-1.5">

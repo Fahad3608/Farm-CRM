@@ -13,6 +13,7 @@ import CustomerForm from "@/components/CustomerForm";
 import CustomerRateForm from "@/components/CustomerRateForm";
 import MonthlyBillForm from "@/components/MonthlyBillForm";
 import { money, num } from "@/lib/format";
+import { isMilk, perDayForMonth, usualDailyMilk } from "@/lib/milk";
 import { deleteCustomerAction, deleteRateAction, deleteMonthlyBillAction } from "@/app/actions/customers";
 
 export const dynamic = "force-dynamic";
@@ -49,12 +50,13 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   // Expected income straight off the rate card: the usual daily quantity at
   // the current price. Rates with no daily quantity aren't projected.
   const activeRates = customer.rates.filter((r) => r.active);
+  const milk = usualDailyMilk(activeRates);
   const perDay = activeRates.reduce((s, r) => s + (r.dailyQty ? Number(r.dailyQty) * Number(r.unitPrice) : 0), 0);
 
   // One line per month per product. Older per-day entries roll up into their
   // month too, so history reads the same way as anything billed monthly.
   const bills = new Map<string, {
-    month: string; label: string; product: string; unit: string;
+    month: string; label: string; date: Date; product: string; unit: string;
     quantity: number; amount: number;
   }>();
   for (const s of sales) {
@@ -63,6 +65,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
     const entry = bills.get(key) ?? {
       month,
       label: s.date.toLocaleDateString(undefined, { month: "long", year: "numeric" }),
+      date: s.date,
       product: s.product, unit: s.unit, quantity: 0, amount: 0,
     };
     entry.quantity += Number(s.quantity);
@@ -72,6 +75,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   const billRows = [...bills.values()].sort(
     (a, b) => b.month.localeCompare(a.month) || a.product.localeCompare(b.product),
   );
+  const lastMilkBill = billRows.find((b) => isMilk(b.product));
 
   const saleRates = activeRates.map((r) => ({
     id: r.id,
@@ -121,7 +125,15 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
         </div>
       </header>
 
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile
+          label="Milk per day"
+          value={milk ? `${num(milk.qty, 2)} ${milk.unit}` : "—"}
+          tone="info"
+          hint={lastMilkBill
+            ? `${lastMilkBill.label}: ${num(perDayForMonth(lastMilkBill.quantity, lastMilkBill.date), 2)} ${lastMilkBill.unit}/day billed`
+            : milk ? "Usual daily quantity" : "No daily milk quantity set"}
+        />
         <StatTile label="Expected per month" value={perDay > 0 ? money(Math.round(perDay * DAYS_PER_MONTH), settings.currency) : "—"} hint="Usual quantity at the current price" />
         <StatTile label="This month" value={money(thisMonth, settings.currency)} tone="good" hint="Billed so far" />
         <StatTile label="All time" value={money(allTime, settings.currency)} hint={`${billRows.length} month${billRows.length === 1 ? "" : "s"} billed`} />
@@ -248,12 +260,13 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
             <Empty icon="🧾" title="No months billed yet" hint="Bill a month above and it shows up here, and as income in Finance." />
           ) : (
             <div className="scroll-x">
-              <table className="w-full min-w-[620px]">
+              <table className="w-full min-w-[700px]">
                 <thead>
                   <tr>
                     <th className="th">Month</th>
                     <th className="th">Product</th>
                     <th className="th text-right">Quantity</th>
+                    <th className="th text-right">Per day</th>
                     <th className="th text-right">Rate</th>
                     <th className="th text-right">Bill</th>
                     <th className="th w-10"></th>
@@ -266,6 +279,9 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                       <td className="td whitespace-nowrap font-medium">{b.label}</td>
                       <td className="td">{b.product}</td>
                       <td className="td text-right tabular-nums">{num(b.quantity, 3)} {b.unit}</td>
+                      <td className="td text-right tabular-nums text-muted">
+                        {num(perDayForMonth(b.quantity, b.date), 2)} {b.unit}
+                      </td>
                       <td className="td text-right tabular-nums text-muted">
                         {b.quantity > 0 ? `${money(b.amount / b.quantity, settings.currency)}/${b.unit}` : "—"}
                       </td>
@@ -292,7 +308,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                 </tbody>
                 <tfoot>
                   <tr className="border-t-2 border-line">
-                    <td className="td font-semibold" colSpan={4}>Total billed</td>
+                    <td className="td font-semibold" colSpan={5}>Total billed</td>
                     <td className="td text-right tabular-nums font-semibold">{money(allTime, settings.currency)}</td>
                     <td className="td"></td>
                     {canEdit && <td className="td"></td>}
